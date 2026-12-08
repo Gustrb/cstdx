@@ -74,6 +74,42 @@ static void test_can_allocate_arenas_with_all_powers_of_two(void)
   }
 }
 
+static void test_128_bytes_slots_fill_and_reuse(void)
+{
+  const uint32_t slot_size = 128;
+  const size_t slot_count = CSTDX_SLOTTED_ARENA_SIZE / slot_size;
+  struct cstdx_slotted_arena_t a = {0};
+  __arena_new_sized(a, slot_size);
+
+  uint8_t *first = cstdx_slotted_arena_alloc(&a);
+  TEST_ASSERT_NOT_NULL(first);
+
+  for (size_t i = 1; i < slot_count; ++i)
+  {
+    void *slot = cstdx_slotted_arena_alloc(&a);
+    TEST_ASSERT_EQUAL_PTR(first + i * slot_size, slot);
+  }
+
+  TEST_ASSERT_NULL(cstdx_slotted_arena_alloc(&a));
+
+  cstdx_slotted_arena_free_slot(&a, first);
+  TEST_ASSERT_EQUAL_PTR(first, cstdx_slotted_arena_alloc(&a));
+  TEST_ASSERT_NULL(cstdx_slotted_arena_alloc(&a));
+
+  __arena_free(a);
+}
+
+static void test_max_sized_slot_allocates_just_once(void)
+{
+  struct cstdx_slotted_arena_t a = {0};
+  __arena_new_sized(a, CSTDX_SLOTTED_ARENA_SIZE);
+
+  TEST_ASSERT_NOT_NULL(cstdx_slotted_arena_alloc(&a));
+  TEST_ASSERT_NULL(cstdx_slotted_arena_alloc(&a));
+
+  __arena_free(a);
+}
+
 static void test_can_reallocated_a_freed_arena(void)
 {
   struct cstdx_slotted_arena_t a = {0};
@@ -230,6 +266,9 @@ int main(void)
   RUN_TEST(test_double_free);
 
   RUN_TEST(test_reusing_slot_7_preserves_slot_8);
+  RUN_TEST(test_128_bytes_slots_fill_and_reuse);
+  RUN_TEST(test_max_sized_slot_allocates_just_once);
+
   return UNITY_END();
 }
 
