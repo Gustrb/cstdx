@@ -1,0 +1,185 @@
+#include <limits.h>
+#include <stdint.h>
+
+#include <includes/slot_allocator.h>
+#include <vendor/unity/unity_internals.h>
+#include <vendor/unity/unity.h>
+
+void setUp(void) {}
+void tearDown() {}
+
+#define __arena_new(a)                          \
+  do {                                          \
+    uint8_t err = cstdx_slotted_arena_init(&a); \
+    TEST_ASSERT_EQUAL_UINT8(0, err);            \
+    TEST_ASSERT_NOT_EQUAL(a.base, NULL);        \
+  } while (0);
+
+#define __arena_free(a)                         \
+  do {                                          \
+    uint8_t err = cstdx_slotted_arena_free(&a); \
+    TEST_ASSERT_EQUAL_UINT8(0, err);            \
+    TEST_ASSERT_EQUAL(a.base, NULL);            \
+  } while (0);
+
+static void test_can_allocate_a_slotted_arena(void)
+{
+  struct cstdx_slotted_arena_t a = {0};
+  __arena_new(a);
+  __arena_free(a);
+}
+
+static void test_can_reallocated_a_freed_arena(void)
+{
+  struct cstdx_slotted_arena_t a = {0};
+  __arena_new(a);
+  __arena_free(a);
+
+  __arena_new(a);
+  for (size_t i = 0; i < CSTDX_SLOTTED_ARENA_BITMAP_SIZE; ++i)
+  {
+    TEST_ASSERT_EQUAL_UINT8(0, a.occupied_bitmap[i]);
+  }
+
+  __arena_free(a);
+}
+
+static void test_can_free_twice_an_arena(void)
+{  
+  struct cstdx_slotted_arena_t a = {0};
+  __arena_new(a);
+
+  __arena_free(a);
+  __arena_free(a);
+}
+
+static void test_freed_arena_returns_null_on_allocation(void)
+{
+  struct cstdx_slotted_arena_t a = {0};
+  __arena_new(a);
+  __arena_free(a);
+
+  void *slot = cstdx_slotted_arena_alloc(&a);
+  TEST_ASSERT_EQUAL(slot, NULL);
+}
+
+static void test_allocating_twice_gives_different_pointers(void)
+{
+  struct cstdx_slotted_arena_t a = {0};
+  __arena_new(a);
+
+  void *slotA = cstdx_slotted_arena_alloc(&a);
+  void *slotB = cstdx_slotted_arena_alloc(&a);
+
+  TEST_ASSERT_NOT_EQUAL(NULL, slotA);
+  TEST_ASSERT_NOT_EQUAL(NULL, slotB);
+  TEST_ASSERT_NOT_EQUAL(slotA, slotB);
+
+  __arena_free(a);
+}
+
+static void test_filling_an_arena_makes_its_alloc_return_null(void)
+{
+  struct cstdx_slotted_arena_t a = {0};
+  __arena_new(a);
+
+  for (size_t i = 0; i < CSTDX_SLOTTED_ARENA_SLOT_COUNT; ++i)
+  {
+    void *slot = cstdx_slotted_arena_alloc(&a);
+    TEST_ASSERT_NOT_EQUAL(NULL, slot);
+  }
+
+  void *slot = cstdx_slotted_arena_alloc(&a);
+  TEST_ASSERT_EQUAL(NULL, slot);
+
+  __arena_free(a);
+}
+
+static void test_allocation_and_deallocation(void)
+{  
+  struct cstdx_slotted_arena_t a = {0};
+  __arena_new(a);
+
+  void *last_slot;
+  for (size_t i = 0; i < CSTDX_SLOTTED_ARENA_SLOT_COUNT; ++i)
+  {
+    void *slot = cstdx_slotted_arena_alloc(&a);
+    TEST_ASSERT_NOT_EQUAL(NULL, slot);
+    last_slot = slot;
+  }
+
+  void *slot = cstdx_slotted_arena_alloc(&a);
+  TEST_ASSERT_EQUAL(NULL, slot);
+
+  cstdx_slotted_arena_free_slot(&a, last_slot);
+
+  slot = cstdx_slotted_arena_alloc(&a);
+  TEST_ASSERT_NOT_EQUAL(NULL, slot);
+  TEST_ASSERT_EQUAL(slot, last_slot);
+
+  __arena_free(a);
+}
+
+static void test_double_free(void)
+{
+  struct cstdx_slotted_arena_t a = {0};
+  __arena_new(a);
+
+  void *slot = cstdx_slotted_arena_alloc(&a);
+  TEST_ASSERT_NOT_EQUAL(NULL, slot);
+
+  cstdx_slotted_arena_free_slot(&a, slot);
+  cstdx_slotted_arena_free_slot(&a, slot);
+
+  void *new_slot = cstdx_slotted_arena_alloc(&a);
+  TEST_ASSERT_EQUAL(slot, new_slot);
+  TEST_ASSERT_NOT_EQUAL(NULL, slot);
+  
+  __arena_free(a);
+}
+
+static void test_reusing_slot_7_preserves_slot_8(void)
+{
+  struct cstdx_slotted_arena_t a = {0};
+  __arena_new(a);
+
+  uint8_t *slots[9];
+  for (size_t i = 0; i < 9; ++i)
+  {
+    slots[i] = cstdx_slotted_arena_alloc(&a);    
+    TEST_ASSERT_NOT_NULL(slots[i]);
+  }
+
+  slots[7][0] = 0x77;
+  slots[8][0] = 0x88;
+
+  cstdx_slotted_arena_free_slot(&a, slots[7]);
+
+  uint8_t *reused = cstdx_slotted_arena_alloc(&a);
+  TEST_ASSERT_EQUAL_PTR(slots[7], reused);
+
+  reused[0] = 0xAA;
+  TEST_ASSERT_EQUAL_UINT8(0x88, slots[8][0]);
+
+  void *next = cstdx_slotted_arena_alloc(&a);
+  TEST_ASSERT_EQUAL_PTR(a.base + 9 * CSTDX_SLOTTED_ARENA_SLOT_SIZE, next);
+
+  __arena_free(a);
+}
+
+int main(void)
+{
+  UNITY_BEGIN();
+  RUN_TEST(test_can_allocate_a_slotted_arena);
+  RUN_TEST(test_can_reallocated_a_freed_arena);
+  RUN_TEST(test_can_free_twice_an_arena);
+  RUN_TEST(test_freed_arena_returns_null_on_allocation);
+  RUN_TEST(test_allocating_twice_gives_different_pointers);
+  RUN_TEST(test_filling_an_arena_makes_its_alloc_return_null);
+  RUN_TEST(test_allocation_and_deallocation);
+  RUN_TEST(test_double_free);
+
+  RUN_TEST(test_reusing_slot_7_preserves_slot_8);
+  return UNITY_END();
+}
+
