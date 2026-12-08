@@ -9,6 +9,16 @@
 
 uint8_t cstdx_slotted_arena_init(struct cstdx_slotted_arena_t *a)
 {
+  return cstdx_slotted_arena_init_with_slot_size(a, CSTDX_SMALLEST_SLOT_SIZE);
+}
+
+uint8_t cstdx_slotted_arena_init_with_slot_size(struct cstdx_slotted_arena_t *a, uint32_t slot_size)
+{
+  if (slot_size < CSTDX_SMALLEST_SLOT_SIZE || slot_size > CSTDX_SLOTTED_ARENA_SIZE || (slot_size & (slot_size-1)) != 0)
+  {
+    return CSTDX_SLOTTED_ARENA_ERR_INVALID_SLOT_SIZE;
+  }
+
   void *mapping = mmap(NULL, CSTDX_SLOTTED_ARENA_SIZE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
   if (mapping == MAP_FAILED)
   {
@@ -18,7 +28,7 @@ uint8_t cstdx_slotted_arena_init(struct cstdx_slotted_arena_t *a)
   a->base = mapping;
   memset(a->occupied_bitmap, 0, sizeof a->occupied_bitmap);
 
-  a->___dangerous_private_field_dont_change_it_slot_size = CSTDX_SMALLEST_SLOT_SIZE;
+  a->___dangerous_private_field_dont_change_it_slot_size = slot_size;
 
   return 0;
 }

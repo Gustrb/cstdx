@@ -16,6 +16,14 @@ void tearDown() {}
     TEST_ASSERT_EQUAL(a.___dangerous_private_field_dont_change_it_slot_size, CSTDX_SMALLEST_SLOT_SIZE); \
   } while (0);
 
+#define __arena_new_sized(a, size)                                                                      \
+  do {                                                                                                  \
+    uint8_t err = cstdx_slotted_arena_init_with_slot_size(&a, size);                                    \
+    TEST_ASSERT_EQUAL_UINT8(0, err);                                                                    \
+    TEST_ASSERT_NOT_EQUAL(a.base, NULL);                                                                \
+    TEST_ASSERT_EQUAL(a.___dangerous_private_field_dont_change_it_slot_size, size);                     \
+  } while (0);
+
 #define __arena_free(a)                                                          \
   do {                                                                           \
     uint8_t err = cstdx_slotted_arena_free(&a);                                  \
@@ -31,6 +39,39 @@ static void test_can_allocate_a_slotted_arena(void)
   struct cstdx_slotted_arena_t a = {0};
   __arena_new(a);
   __arena_free(a);
+}
+
+static void test_can_allocate_a_sized_arena(void)
+{
+  struct cstdx_slotted_arena_t a = {0};
+  __arena_new_sized(a, 256);
+
+  __arena_free(a);
+}
+
+static void test_fails_to_allocate_arenas_with_bad_sizes(void)
+{
+  struct cstdx_slotted_arena_t a = {0};
+  uint8_t err = cstdx_slotted_arena_init_with_slot_size(&a, 0);
+  TEST_ASSERT_EQUAL_UINT8(CSTDX_SLOTTED_ARENA_ERR_INVALID_SLOT_SIZE, err);
+
+  err = cstdx_slotted_arena_init_with_slot_size(&a, CSTDX_SLOTTED_ARENA_SIZE + 1);
+  TEST_ASSERT_EQUAL_UINT8(CSTDX_SLOTTED_ARENA_ERR_INVALID_SLOT_SIZE, err);
+
+  err = cstdx_slotted_arena_init_with_slot_size(&a, CSTDX_SLOTTED_ARENA_SIZE * 2);
+  TEST_ASSERT_EQUAL_UINT8(CSTDX_SLOTTED_ARENA_ERR_INVALID_SLOT_SIZE, err);
+}
+
+static void test_can_allocate_arenas_with_all_powers_of_two(void)
+{
+  for (uint32_t power_of_two = CSTDX_SMALLEST_SLOT_SIZE; power_of_two < CSTDX_SLOTTED_ARENA_SIZE; power_of_two = power_of_two * 2)
+  {
+    struct cstdx_slotted_arena_t a = {0};
+    uint8_t err = cstdx_slotted_arena_init_with_slot_size(&a, power_of_two);
+    TEST_ASSERT_EQUAL_UINT8(0, err);
+
+    __arena_free(a);
+  }
 }
 
 static void test_can_reallocated_a_freed_arena(void)
@@ -175,11 +216,16 @@ int main(void)
 {
   UNITY_BEGIN();
   RUN_TEST(test_can_allocate_a_slotted_arena);
+  RUN_TEST(test_can_allocate_a_sized_arena);
+  RUN_TEST(test_fails_to_allocate_arenas_with_bad_sizes);
+  RUN_TEST(test_can_allocate_arenas_with_all_powers_of_two);
   RUN_TEST(test_can_reallocated_a_freed_arena);
   RUN_TEST(test_can_free_twice_an_arena);
   RUN_TEST(test_freed_arena_returns_null_on_allocation);
+
   RUN_TEST(test_allocating_twice_gives_different_pointers);
   RUN_TEST(test_filling_an_arena_makes_its_alloc_return_null);
+
   RUN_TEST(test_allocation_and_deallocation);
   RUN_TEST(test_double_free);
 
