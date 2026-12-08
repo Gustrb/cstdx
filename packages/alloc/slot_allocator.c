@@ -33,6 +33,7 @@ uint8_t cstdx_slotted_arena_free(struct cstdx_slotted_arena_t *a)
   }
 
   a->base = NULL;
+  a->___dangerous_private_field_dont_change_it_slot_size = 0;
   return 0;
 }
 

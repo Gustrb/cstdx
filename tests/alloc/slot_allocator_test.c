@@ -8,18 +8,20 @@
 void setUp(void) {}
 void tearDown() {}
 
-#define __arena_new(a)                          \
-  do {                                          \
-    uint8_t err = cstdx_slotted_arena_init(&a); \
-    TEST_ASSERT_EQUAL_UINT8(0, err);            \
-    TEST_ASSERT_NOT_EQUAL(a.base, NULL);        \
+#define __arena_new(a)                                                                                  \
+  do {                                                                                                  \
+    uint8_t err = cstdx_slotted_arena_init(&a);                                                         \
+    TEST_ASSERT_EQUAL_UINT8(0, err);                                                                    \
+    TEST_ASSERT_NOT_EQUAL(a.base, NULL);                                                                \
+    TEST_ASSERT_EQUAL(a.___dangerous_private_field_dont_change_it_slot_size, CSTDX_SMALLEST_SLOT_SIZE); \
   } while (0);
 
-#define __arena_free(a)                         \
-  do {                                          \
-    uint8_t err = cstdx_slotted_arena_free(&a); \
-    TEST_ASSERT_EQUAL_UINT8(0, err);            \
-    TEST_ASSERT_EQUAL(a.base, NULL);            \
+#define __arena_free(a)                                                          \
+  do {                                                                           \
+    uint8_t err = cstdx_slotted_arena_free(&a);                                  \
+    TEST_ASSERT_EQUAL_UINT8(0, err);                                             \
+    TEST_ASSERT_EQUAL(a.base, NULL);                                             \
+    TEST_ASSERT_EQUAL(a.___dangerous_private_field_dont_change_it_slot_size, 0); \
   } while (0);
 
 #define __slot_count(a) (CSTDX_SLOTTED_ARENA_SIZE / a.___dangerous_private_field_dont_change_it_slot_size)
