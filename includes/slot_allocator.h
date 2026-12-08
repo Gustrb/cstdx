@@ -28,24 +28,33 @@
 #include <stdint.h>
 
 #define CSTDX_SLOTTED_ARENA_SIZE        (256 * 1024)
-#define CSTDX_SLOTTED_ARENA_SLOT_SIZE   (64)
-#define CSTDX_SLOTTED_ARENA_SLOT_COUNT  (CSTDX_SLOTTED_ARENA_SIZE / CSTDX_SLOTTED_ARENA_SLOT_SIZE)
-#define CSTDX_SLOTTED_ARENA_BITMAP_SIZE ((CSTDX_SLOTTED_ARENA_SLOT_COUNT + 7) / 8)
+#define CSTDX_SMALLEST_SLOT_SIZE        (64)
+#define CSTDX_SLOTTED_ARENA_BITMAP_SIZE ((CSTDX_SLOTTED_ARENA_SIZE / CSTDX_SMALLEST_SLOT_SIZE) / 8)
 
-#define CSTDX_SLOTTED_ARENA_ERR_FAILED_TO_MMAP  1
-#define CSTDX_SLOTTED_ARENA_ERR_FAILED_TO_UNMAP 2
+#define CSTDX_SLOTTED_ARENA_ERR_FAILED_TO_MMAP    1
+#define CSTDX_SLOTTED_ARENA_ERR_FAILED_TO_UNMAP   2
+#define CSTDX_SLOTTED_ARENA_ERR_INVALID_SLOT_SIZE 3
 
 struct cstdx_slotted_arena_t {
   uint8_t *base;
   uint8_t occupied_bitmap[CSTDX_SLOTTED_ARENA_BITMAP_SIZE];
+  uint32_t ___dangerous_private_field_dont_change_it_slot_size;
 };
 
 /*
-  * Initializes the arena to be ready to allocate memory from.
+  * Initializes the arena to be ready to allocate memory from. Each slot is set to the CSTDX_SMALLEST_SLOT_SIZE
   * @param struct cstdx_slotted_arena_t *a is the arena that is stack allocated. We initialize the base pointer to point to mapped data.
   * @returns CSTDX_SLOTTED_ARENA_ERR_FAILED_TO_MMAP if fails to mmap the memory, 0 otherwise.
 */
 uint8_t cstdx_slotted_arena_init(struct cstdx_slotted_arena_t *a);
+
+/*
+  * Initializes the arena to be ready to allocate memory from. Each slot has size slot_size
+  * @param struct cstdx_slotted_arena_t *a is the arena that is stack allocated. We initialize the base pointer to point to mapped data.
+  * @param uint32_t slot_size is the size of each slot, must be a power of 2, larger than CSTDX_SMALLEST_SLOT_SIZE and smaller than CSTDX_SLOTTED_ARENA_SIZE
+  * @returns CSTDX_SLOTTED_ARENA_ERR_FAILED_TO_MMAP if fails to mmap the memory, CSTDX_SLOTTED_ARENA_ERR_INVALID_SLOT_SIZE if the size is not valid, 0 otherwise.
+*/
+uint8_t cstdx_slotted_arena_init_with_slot_size(struct cstdx_slotted_arena_t *a, uint32_t slot_size);
 
 /*
   * Allocates a CSTDX_SLOTTED_ARENA_SLOT_SIZE slot from the arena a;

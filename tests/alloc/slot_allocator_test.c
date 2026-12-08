@@ -22,6 +22,8 @@ void tearDown() {}
     TEST_ASSERT_EQUAL(a.base, NULL);            \
   } while (0);
 
+#define __slot_count(a) (CSTDX_SLOTTED_ARENA_SIZE / a.___dangerous_private_field_dont_change_it_slot_size)
+
 static void test_can_allocate_a_slotted_arena(void)
 {
   struct cstdx_slotted_arena_t a = {0};
@@ -83,7 +85,7 @@ static void test_filling_an_arena_makes_its_alloc_return_null(void)
   struct cstdx_slotted_arena_t a = {0};
   __arena_new(a);
 
-  for (size_t i = 0; i < CSTDX_SLOTTED_ARENA_SLOT_COUNT; ++i)
+  for (size_t i = 0; i < __slot_count(a); ++i)
   {
     void *slot = cstdx_slotted_arena_alloc(&a);
     TEST_ASSERT_NOT_EQUAL(NULL, slot);
@@ -101,7 +103,7 @@ static void test_allocation_and_deallocation(void)
   __arena_new(a);
 
   void *last_slot;
-  for (size_t i = 0; i < CSTDX_SLOTTED_ARENA_SLOT_COUNT; ++i)
+  for (size_t i = 0; i < __slot_count(a); ++i)
   {
     void *slot = cstdx_slotted_arena_alloc(&a);
     TEST_ASSERT_NOT_EQUAL(NULL, slot);
@@ -162,7 +164,7 @@ static void test_reusing_slot_7_preserves_slot_8(void)
   TEST_ASSERT_EQUAL_UINT8(0x88, slots[8][0]);
 
   void *next = cstdx_slotted_arena_alloc(&a);
-  TEST_ASSERT_EQUAL_PTR(a.base + 9 * CSTDX_SLOTTED_ARENA_SLOT_SIZE, next);
+  TEST_ASSERT_EQUAL_PTR(a.base + 9 * a.___dangerous_private_field_dont_change_it_slot_size, next);
 
   __arena_free(a);
 }

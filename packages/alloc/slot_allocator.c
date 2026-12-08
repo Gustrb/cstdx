@@ -5,6 +5,8 @@
 #include <string.h>
 #include <sys/mman.h>
 
+#define __slot_count(a) (CSTDX_SLOTTED_ARENA_SIZE / a->___dangerous_private_field_dont_change_it_slot_size)
+
 uint8_t cstdx_slotted_arena_init(struct cstdx_slotted_arena_t *a)
 {
   void *mapping = mmap(NULL, CSTDX_SLOTTED_ARENA_SIZE, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
@@ -15,6 +17,8 @@ uint8_t cstdx_slotted_arena_init(struct cstdx_slotted_arena_t *a)
 
   a->base = mapping;
   memset(a->occupied_bitmap, 0, sizeof a->occupied_bitmap);
+
+  a->___dangerous_private_field_dont_change_it_slot_size = CSTDX_SMALLEST_SLOT_SIZE;
 
   return 0;
 }
@@ -39,14 +43,14 @@ void *cstdx_slotted_arena_alloc(struct cstdx_slotted_arena_t *a)
     return NULL;
   }
 
-  for (size_t i = 0; i < CSTDX_SLOTTED_ARENA_SLOT_COUNT; ++i)
+  for (size_t i = 0; i < __slot_count(a); ++i)
   {
     size_t byte = i/8;
     uint8_t mask = (uint8_t)(1u << (i % 8));
     if ((a->occupied_bitmap[byte] & mask) == 0)
     {
       a->occupied_bitmap[byte] |= mask;
-      return a->base + i * CSTDX_SLOTTED_ARENA_SLOT_SIZE;
+      return a->base + i * a->___dangerous_private_field_dont_change_it_slot_size;
     }
   }
 
@@ -56,7 +60,7 @@ void *cstdx_slotted_arena_alloc(struct cstdx_slotted_arena_t *a)
 void cstdx_slotted_arena_free_slot(struct cstdx_slotted_arena_t *a, void *slot)
 {
   size_t offset = (uint8_t *)slot - a->base;
-  size_t i = offset / CSTDX_SLOTTED_ARENA_SLOT_SIZE;
+  size_t i = offset / a->___dangerous_private_field_dont_change_it_slot_size;
   size_t byte = i / 8;
   uint8_t mask = (uint8_t)(1u << (i % 8));
 
