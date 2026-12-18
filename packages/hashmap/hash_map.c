@@ -55,9 +55,6 @@ uint8_t cstdx_hash_map_get(const struct cstdx_hashmap_t *map, cstdx_string_view_
 
 enum cstdx_hashmap_put_result_t cstdx_hash_map_put(struct cstdx_hashmap_t *map, cstdx_string_view_t key, void *value)
 {
-  if (map->count >= map->capacity)
-    return CSTDX_HASH_FULL;
-
   size_t idx = CSTDX_HASH_FUCTION(key) % map->capacity;
   size_t next = idx;
   do
@@ -72,6 +69,7 @@ enum cstdx_hashmap_put_result_t cstdx_hash_map_put(struct cstdx_hashmap_t *map, 
       map->buckets[next].occupied = 1;
       map->buckets[next].key = key;
       map->buckets[next].value = value;
+      map->count++;
       return CSTDX_HASH_INSERTED;
     }
 

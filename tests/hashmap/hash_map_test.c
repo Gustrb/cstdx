@@ -65,12 +65,24 @@ static void test_get_on_an_empty_map_returns_zero(void)
   TEST_ASSERT_NULL(out);
 }
 
+static void regression_test__adding_elements_increment_counts(void)
+{
+  struct cstdx_hashmap_t map = {0};
+  struct cstdx_hash_bucket_t buckets[64] = {0};
+  TEST_ASSERT_EQUAL_UINT8(0, cstdx_hash_map_init(&map, buckets,  64));
+
+  cstdx_string_view_t sv = cstdx_string_view_from_cstr("hello");
+  cstdx_hash_map_put(&map, sv, NULL);
+
+  TEST_ASSERT_EQUAL(1, map.count);
+}
 int main(void)
 {
   UNITY_BEGIN();
   RUN_TEST(test_fails_to_init_if_size_is_not_power_of_two);
   RUN_TEST(test_can_fill_a_hash_map);
   RUN_TEST(test_get_on_an_empty_map_returns_zero);
+  RUN_TEST(regression_test__adding_elements_increment_counts);
   return UNITY_END();
 }
 
